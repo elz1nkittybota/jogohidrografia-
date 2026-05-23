@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Desvie da Seca 💧</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --water: #1a9fd4;
+    --water-dark: #0d6e96;
+    --water-light: #5bc8f5;
+    --sand: #c9a84c;
+    --danger: #e84040;
+    --safe: #2ecc71;
+    --bg: #0a1628;
+    --pixel: 'Press Start 2P', monospace;
+  }
+
+  body {
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    font-family: var(--pixel);
+    overflow: hidden;
+    touch-action: none;
+  }
+
+  #game-wrapper {
+    position: relative;
+    width: 360px;
+    max-width: 100vw;
+  }
+
+  /* ── TELAS ── */
+  .screen {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 360px;
+    min-height: 600px;
+    padding: 24px 16px;
+    text-align: center;
+  }
+  .screen.active { display: flex; }
+
+  /* ── TELA INICIAL ── */
+  #screen-start {
+    background: linear-gradient(180deg, #0a1628 0%, #0d3554 50%, #0a6b9e 100%);
+    border: 4px solid var(--water);
+    image-rendering: pixelated;
+  }
+
+  .pixel-river {
+    width: 100%;
+    height: 80px;
+    background: repeating-linear-gradient(
+      90deg,
+      #1a9fd4 0px, #1a9fd4 8px,
+      #1577a0 8px, #1577a0 16px
+    );
+    position: relative;
+    margin: 16px 0;
+    overflow: hidden;
+  }
+  .pixel-river::after {
+    content: '';
+    position: absolute;
+    top: 30%;
+    left: -100%;
+    width: 200%;
+    height: 4px;
+    background: rgba(255,255,255,0.3);
+    animation: wave 2s linear infinite;
+  }
+  @keyframes wave { to { left: 0%; } }
+
+  .title-main {
+    font-size: 22px;
+    color: #fff;
+    text-shadow: 4px 4px 0 var(--water-dark), 2px 2px 0 #000;
+    line-height: 1.5;
+    letter-spacing: 2px;
+  }
+  .title-sub {
+    font-size: 9px;
+    color: var(--water-light);
+    margin-top: 8px;
+    letter-spacing: 1px;
+  }
+  .drop-emoji {
+    font-size: 48px;
+    animation: bounce 1s ease-in-out infinite alternate;
+    display: block;
+    margin: 8px 0;
+  }
+  @keyframes bounce {
+    from { transform: translateY(0); }
+    to   { transform: translateY(-12px); }
+  }
+
+  .btn {
+    font-family: var(--pixel);
+    font-size: 11px;
+    padding: 14px 28px;
+    border: 3px solid;
+    cursor: pointer;
+    margin: 8px;
+    transition: transform 0.1s, box-shadow 0.1s;
+    letter-spacing: 1px;
+    image-rendering: pixelated;
+  }
+  .btn:active { transform: translate(2px,2px); box-shadow: none !important; }
+
+  .btn-primary {
+    background: var(--water);
+    color: #fff;
+    border-color: var(--water-dark);
+    box-shadow: 4px 4px 0 var(--water-dark);
+  }
+  .btn-danger {
+    background: var(--danger);
+    color: #fff;
+    border-color: #a02020;
+    box-shadow: 4px 4px 0 #a02020;
+  }
+  .btn-safe {
+    background: var(--safe);
+    color: #fff;
+    border-color: #1a8f4e;
+    box-shadow: 4px 4px 0 #1a8f4e;
+  }
+
+  .info-box {
+    background: rgba(255,255,255,0.07);
+    border: 2px solid var(--water);
+    padding: 12px;
+    margin: 10px 0;
+    font-size: 7px;
+    color: #aee;
+    line-height: 2;
+    text-align: left;
+    width: 100%;
+  }
+  .info-box span { color: #fff; }
+
+  /* ── CANVAS DE JOGO ── */
+  #screen-game {
+    padding: 0;
+    background: #000;
+    border: 4px solid var(--water);
+    flex-direction: column;
+  }
+
+  #hud {
+    width: 360px;
+    background: #0a1628;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 12px;
+    border-bottom: 3px solid var(--water-dark);
+  }
+  #hud span { font-size: 8px; color: #fff; }
+  #hud .lives { color: #e84040; }
+  #hud .score { color: var(--water-light); }
+  #hud .phase { color: var(--sand); }
+
+  #gameCanvas {
+    display: block;
+    width: 360px;
+    height: 440px;
+    image-rendering: pixelated;
+  }
+
+  #controls {
+    width: 360px;
+    background: #0a1628;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 20px;
+    border-top: 3px solid var(--water-dark);
+    gap: 12px;
+  }
+
+  .ctrl-btn {
+    font-family: var(--pixel);
+    font-size: 20px;
+    width: 70px;
+    height: 56px;
+    background: var(--water-dark);
+    color: #fff;
+    border: 3px solid var(--water);
+    box-shadow: 0 4px 0 #0a3d5c;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.08s, box-shadow 0.08s;
+  }
+  .ctrl-btn:active,
+  .ctrl-btn.pressed {
+    transform: translateY(4px);
+    box-shadow: none;
+    background: var(--water);
+  }
+
+  #ctrl-info {
+    font-size: 7px;
+    color: rgba(255,255,255,0.4);
+    text-align: center;
+    flex: 1;
+    line-height: 1.8;
+  }
+
+  /* ── TELA DE PAUSA/GAME OVER/VITÓRIA ── */
+  #screen-over, #screen-win {
+    background: linear-gradient(180deg, #0a1628, #1a0a08);
+    border: 4px solid var(--danger);
+  }
+  #screen-win {
+    background: linear-gradient(180deg, #0a1628, #0a280a);
+    border-color: var(--safe);
+  }
+
+  .over-title { font-size: 20px; color: var(--danger); text-shadow: 3px 3px 0 #600; margin-bottom: 16px; }
+  .win-title  { font-size: 18px; color: var(--safe);   text-shadow: 3px 3px 0 #1a6630; margin-bottom: 16px; }
+
+  .score-display {
+    font-size: 12px;
+    color: var(--water-light);
+    margin: 12px 0;
+  }
+  .score-display span { color: #fff; font-size: 18px; display: block; margin-top: 6px; }
+
+  /* pixel art decorations */
+  .pixel-fish {
+    font-size: 32px;
+    animation: swim 2s ease-in-out infinite alternate;
+  }
+  @keyframes swim {
+    from { transform: translateX(-10px) scaleX(1); }
+    to   { transform: translateX(10px) scaleX(-1); }
+  }
+
+  /* ── FASE TRANSITION ── */
+  #phase-banner {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%) scale(0);
+    background: rgba(0,0,0,0.9);
+    border: 4px solid var(--water);
+    padding: 20px 30px;
+    text-align: center;
+    z-index: 99;
+    transition: transform 0.3s cubic-bezier(.34,1.56,.64,1);
+    pointer-events: none;
+  }
+  #phase-banner.show { transform: translate(-50%, -50%) scale(1); }
+  #phase-banner p { font-size: 9px; color: var(--water-light); margin-top: 8px; }
+  #phase-banner h2 { font-size: 14px; color: #fff; }
+</style>
+</head>
+<body>
+
+<div id="game-wrapper">
+
+  <!-- TELA INICIAL -->
+  <div id="screen-start" class="screen active">
+    <span class="drop-emoji">💧</span>
+    <div class="title-main">DESVIE<br>DA SECA</div>
+    <div class="title-sub">um jogo de hidrografia</div>
+    <div class="pixel-river"></div>
+    <div class="info-box">
+      <span>COMO JOGAR:</span><br>
+      ◀ ▶ mover a gota d'água<br>
+      💧 colete gotas de água<br>
+      🏜️ desvie da seca e poluição<br>
+      ❤️ 3 vidas por fase
+    </div>
+    <button class="btn btn-primary" onclick="startGame()">▶ JOGAR</button>
+  </div>
+
+  <!-- TELA DE JOGO -->
+  <div id="screen-game" class="screen">
+    <div id="hud">
+      <span class="lives" id="hud-lives">❤️❤️❤️</span>
+      <span class="phase" id="hud-phase">FASE 1</span>
+      <span class="score" id="hud-score">💧 0</span>
+    </div>
+    <canvas id="gameCanvas" width="360" height="440"></canvas>
+    <div id="controls">
+      <button class="ctrl-btn" id="btn-left" ontouchstart="keys.left=true" ontouchend="keys.left=false" onmousedown="keys.left=true" onmouseup="keys.left=false">◀</button>
+      <div id="ctrl-info">MOVA A<br>GOTA</div>
+      <button class="ctrl-btn" id="btn-right" ontouchstart="keys.right=true" ontouchend="keys.right=false" onmousedown="keys.right=true" onmouseup="keys.right=false">▶</button>
+    </div>
+    <div id="phase-banner">
+      <h2 id="phase-title"></h2>
+      <p id="phase-desc"></p>
+    </div>
+  </div>
+
+  <!-- GAME OVER -->
+  <div id="screen-over" class="screen">
+    <div class="over-title">💀 GAME<br>OVER</div>
+    <div class="pixel-fish">🏜️</div>
+    <div class="score-display">
+      PONTUAÇÃO FINAL
+      <span id="over-score">0</span>
+    </div>
+    <div class="info-box" style="font-size:7px; color:#faa; text-align:center;">
+      O rio secou...<br>
+      Tente salvar as águas novamente!
+    </div>
+    <button class="btn btn-primary" onclick="startGame()">↺ TENTAR DE NOVO</button>
+    <button class="btn btn-danger" onclick="showScreen('screen-start')">⌂ MENU</button>
+  </div>
+
+  <!-- VITÓRIA -->
+  <div id="screen-win" class="screen">
+    <div class="win-title">🌊 PARABÉNS!</div>
+    <span style="font-size:48px">💧</span>
+    <div class="score-display">
+      VOCÊ SALVOU O RIO!
+      <span id="win-score">0</span>
+    </div>
+    <div class="info-box" style="text-align:center; color:#afa;">
+      Os rios brasileiros<br>agradecem! 🐟
+    </div>
+    <button class="btn btn-safe" onclick="startGame()">↺ JOGAR DE NOVO</button>
+    <button class="btn btn-primary" onclick="showScreen('screen-start')">⌂ MENU</button>
+  </div>
+
+</div>
+
+<script>
+// ─────────────────────────────────────────
+//  PIXEL ART RENDERER HELPERS
+// ─────────────────────────────────────────
+const canvas = document.getElementById('gameCanvas');
+const ctx    = canvas.getContext('2d');
+const W = 360, H = 440;
+const TILE = 8; // pixel size
+
+function px(x,y,w,h,color){
+  ctx.fillStyle = color;
+  ctx.fillRect(x,y,w,h);
+}
+
+// Draw pixel art drop (player)
+function drawDrop(x, y, inv){
+  if(inv && Math.floor(Date.now()/100)%2===0) return;
+  const c = ['#5bc8f5','#1a9fd4','#0d6e96','#fff'];
+  // body
+  px(x+6,y,12,4,c[0]);
+  px(x+4,y+4,16,4,c[0]);
+  px(x+2,y+8,20,4,c[0]);
+  px(x+2,y+12,20,4,c[1]);
+  px(x+2,y+16,20,4,c[1]);
+  px(x+4,y+20,16,4,c[2]);
+  px(x+6,y+24,12,4,c[2]);
+  // shine
+  px(x+6,y+4,4,4,c[3]);
+  px(x+4,y+8,4,4,'rgba(255,255,255,0.5)');
+}
+
+// Draw pixel art rock/obstacle (brown cracked)
+function drawRock(x,y,size){
+  const s = size;
+  ctx.fillStyle='#8B6914';
+  ctx.fillRect(x,y,s,s);
+  ctx.fillStyle='#6B4F10';
+  ctx.fillRect(x+2,y+s-4,s-4,4);
+  ctx.fillRect(x,y,4,4);
+  ctx.fillStyle='#A07828';
+  ctx.fillRect(x+2,y+2,s/2-2,4);
+  // crack
+  ctx.fillStyle='#4a3008';
+  ctx.fillRect(x+s/2,y+2,2,s-4);
+}
+
+// Draw pixel art pollution barrel
+function drawBarrel(x,y){
+  px(x+2,y,20,4,'#444');
+  px(x,y+4,24,16,'#555');
+  px(x+2,y+20,20,4,'#444');
+  // toxic green stripes
+  px(x+4,y+6,16,4,'#2ecc71');
+  px(x+4,y+14,16,4,'#2ecc71');
+  // skull
+  px(x+9,y+7,6,2,'#0a0');
+  px(x+8,y+9,8,4,'#0a0');
+  px(x+9,y+13,2,2,'#0a0');
+  px(x+13,y+13,2,2,'#0a0');
+}
+
+// Draw water drop collectible
+function drawWaterDrop(x,y,t){
+  const bob = Math.sin(t*0.05)*3;
+  px(x+6,y+bob,8,4,'#5bc8f5');
+  px(x+4,y+4+bob,12,8,'#5bc8f5');
+  px(x+6,y+12+bob,8,4,'#1a9fd4');
+  px(x+8,y+4+bob,4,4,'rgba(255,255,255,0.8)');
+}
+
+// Draw fire/drought crack
+function drawCrack(x,y){
+  ctx.fillStyle='#c9a84c';
+  ctx.fillRect(x,y,32,32);
+  ctx.fillStyle='#8B6914';
+  // cracks
+  ctx.fillRect(x+4,y,4,20);
+  ctx.fillRect(x+16,y+8,4,24);
+  ctx.fillRect(x,y+20,16,4);
+  ctx.fillRect(x+20,y,4,16);
+  // fire pixel
+  ctx.fillStyle='#e84040';
+  ctx.fillRect(x+10,y+2,4,4);
+  ctx.fillStyle='#ff8c00';
+  ctx.fillRect(x+11,y+6,2,4);
+}
+
+// ─────────────────────────────────────────
+//  GAME STATE
+// ─────────────────────────────────────────
+let state, keys, raf;
+
+const PHASES = [
+  { name:'FASE 1', sub:'RIO AMAZONAS', speed:2.5, spawnRate:60,  waterRate:40,  color:'#0a3d5c', riverColor:'#1a9fd4' },
+  { name:'FASE 2', sub:'RIO SÃO FRANCISCO', speed:3.5, spawnRate:45, waterRate:35, color:'#0a2a1c', riverColor:'#1ab87a' },
+  { name:'FASE 3', sub:'RIO PARANÁ', speed:5, spawnRate:30, waterRate:30, color:'#1a0a28', riverColor:'#7a5bc8' },
+];
+
+function initState(){
+  return {
+    phase: 0,
+    score: 0,
+    lives: 3,
+    player: { x: W/2-12, y: H-80, w:24, h:28, inv:0 },
+    obstacles: [],
+    drops: [],
+    bgY: 0,
+    tick: 0,
+    spawnTick: 0,
+    waterTick: 0,
+    running: false,
+    transitioning: false,
+    phaseComplete: false,
+    phaseScore: 0,
+  };
+}
+
+// ─────────────────────────────────────────
+//  MAIN GAME LOOP
+// ─────────────────────────────────────────
+function gameLoop(){
+  raf = requestAnimationFrame(gameLoop);
+  if(!state.running) return;
+
+  update();
+  render();
+}
+
+function update(){
+  const p = PHASES[state.phase];
+  state.tick++;
+
+  // Player movement
+  const spd = 4;
+  if(keys.left  && state.player.x > 0)        state.player.x -= spd;
+  if(keys.right && state.player.x < W-state.player.w) state.player.x += spd;
+
+  // Scroll background
+  state.bgY = (state.bgY + p.speed) % H;
+
+  // Spawn obstacles
+  state.spawnTick++;
+  if(state.spawnTick >= p.spawnRate){
+    state.spawnTick = 0;
+    const type = Math.random() < 0.5 ? 'rock' : (state.phase > 0 ? 'barrel' : 'crack');
+    const size = type==='barrel'?24:32;
+    state.obstacles.push({
+      x: Math.random()*(W-size),
+      y: -size,
+      w: size, h: size,
+      type, speed: p.speed + Math.random()*1.5
+    });
+  }
+
+  // Spawn water drops
+  state.waterTick++;
+  if(state.waterTick >= p.waterRate){
+    state.waterTick = 0;
+    state.drops.push({
+      x: Math.random()*(W-16)+8,
+      y: -20,
+      speed: p.speed * 0.8,
+    });
+  }
+
+  // Move & check obstacles
+  state.obstacles = state.obstacles.filter(o => {
+    o.y += o.speed;
+    if(o.y > H+40) return false;
+    if(state.player.inv<=0 && rectsOverlap(state.player, o)){
+      state.lives--;
+      state.player.inv = 90; // invincibility frames
+      if(state.lives<=0){
+        endGame(false);
+      }
+    }
+    return true;
+  });
+
+  // Move & check drops
+  state.drops = state.drops.filter(d => {
+    d.y += d.speed;
+    if(d.y > H+20) return false;
+    if(rectsOverlap(state.player, {x:d.x,y:d.y,w:16,h:20})){
+      state.score+=10;
+      state.phaseScore+=10;
+      return false;
+    }
+    return true;
+  });
+
+  // Invincibility countdown
+  if(state.player.inv > 0) state.player.inv--;
+
+  // Phase complete check (score per phase)
+  const needed = [150, 250, 350];
+  if(!state.phaseComplete && state.phaseScore >= needed[state.phase]){
+    state.phaseComplete = true;
+    if(state.phase >= PHASES.length-1){
+      setTimeout(()=>endGame(true), 500);
+    } else {
+      setTimeout(nextPhase, 500);
+    }
+  }
+
+  updateHUD();
+}
+
+function rectsOverlap(a,b){
+  return a.x < b.x+b.w-4 && a.x+a.w-4 > b.x &&
+         a.y < b.y+b.h-4 && a.y+a.h-4 > b.y;
+}
+
+function render(){
+  const p = PHASES[state.phase];
+
+  // Scrolling river background
+  ctx.fillStyle = p.color;
+  ctx.fillRect(0,0,W,H);
+
+  // River stripes
+  for(let i=0;i<W;i+=32){
+    const alpha = (i%64===0)?0.15:0.07;
+    ctx.fillStyle=`rgba(255,255,255,${alpha})`;
+    ctx.fillRect(i, 0, 16, H);
+  }
+  // Scrolling wave lines
+  ctx.fillStyle = p.riverColor;
+  ctx.globalAlpha = 0.18;
+  for(let y=-H; y<H*2; y+=40){
+    const yy = ((y + state.bgY)%H*2)-H;
+    ctx.fillRect(0, yy, W, 6);
+  }
+  ctx.globalAlpha = 1;
+
+  // Side banks (pixel art)
+  ctx.fillStyle='#5c3d00';
+  ctx.fillRect(0,0,8,H);
+  ctx.fillRect(W-8,0,8,H);
+  ctx.fillStyle='#7a5210';
+  ctx.fillRect(0,0,4,H);
+  ctx.fillRect(W-4,0,4,H);
+
+  // Draw collectible drops
+  state.drops.forEach(d => drawWaterDrop(d.x, d.y, state.tick));
+
+  // Draw obstacles
+  state.obstacles.forEach(o=>{
+    if(o.type==='rock')    drawRock(o.x,o.y,o.w);
+    if(o.type==='barrel')  drawBarrel(o.x,o.y);
+    if(o.type==='crack')   drawCrack(o.x,o.y);
+  });
+
+  // Draw player
+  drawDrop(state.player.x, state.player.y, state.player.inv>0);
+
+  // Progress bar
+  const needed = [150, 250, 350];
+  const pct = Math.min(state.phaseScore / needed[state.phase], 1);
+  ctx.fillStyle='rgba(0,0,0,0.5)';
+  ctx.fillRect(20, H-14, W-40, 8);
+  ctx.fillStyle=p.riverColor;
+  ctx.fillRect(20, H-14, (W-40)*pct, 8);
+  ctx.fillStyle='rgba(255,255,255,0.3)';
+  ctx.fillRect(20,H-14,W-40,2);
+}
+
+function updateHUD(){
+  const hearts = '❤️'.repeat(state.lives) + '🖤'.repeat(Math.max(0,3-state.lives));
+  document.getElementById('hud-lives').textContent = hearts;
+  document.getElementById('hud-score').textContent = '💧 '+state.score;
+  document.getElementById('hud-phase').textContent = PHASES[state.phase].name;
+}
+
+// ─────────────────────────────────────────
+//  FLOW CONTROL
+// ─────────────────────────────────────────
+function startGame(){
+  state = initState();
+  keys  = { left:false, right:false };
+  showScreen('screen-game');
+
+  setTimeout(()=>{
+    showPhaseBanner(0, ()=>{
+      state.running = true;
+    });
+  }, 300);
+
+  if(!raf) gameLoop();
+}
+
+function nextPhase(){
+  state.running = false;
+  state.phase++;
+  state.obstacles = [];
+  state.drops = [];
+  state.phaseComplete = false;
+  state.phaseScore = 0;
+  state.player.x = W/2-12;
+  state.player.inv = 60;
+
+  showPhaseBanner(state.phase, ()=>{
+    state.running = true;
+  });
+}
+
+function endGame(win){
+  state.running = false;
+  cancelAnimationFrame(raf);
+  raf = null;
+
+  if(win){
+    document.getElementById('win-score').textContent = state.score + ' pts';
+    showScreen('screen-win');
+  } else {
+    document.getElementById('over-score').textContent = state.score + ' pts';
+    showScreen('screen-over');
+  }
+}
+
+function showPhaseBanner(phaseIdx, cb){
+  const banner = document.getElementById('phase-banner');
+  const p = PHASES[phaseIdx];
+  document.getElementById('phase-title').textContent = p.name;
+  document.getElementById('phase-desc').textContent  = p.sub;
+  banner.classList.add('show');
+  setTimeout(()=>{
+    banner.classList.remove('show');
+    setTimeout(cb, 400);
+  }, 2000);
+}
+
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+// ─────────────────────────────────────────
+//  KEYBOARD SUPPORT (desktop)
+// ─────────────────────────────────────────
+document.addEventListener('keydown', e=>{
+  if(!keys) return;
+  if(e.key==='ArrowLeft'||e.key==='a')  keys.left=true;
+  if(e.key==='ArrowRight'||e.key==='d') keys.right=true;
+});
+document.addEventListener('keyup', e=>{
+  if(!keys) return;
+  if(e.key==='ArrowLeft'||e.key==='a')  keys.left=false;
+  if(e.key==='ArrowRight'||e.key==='d') keys.right=false;
+});
+
+// Prevent page scroll on touch
+document.addEventListener('touchmove', e=>e.preventDefault(), {passive:false});
+
+// Initial render
+ctx.fillStyle='#0a1628';
+ctx.fillRect(0,0,W,H);
+</script>
+</body>
+</html>
